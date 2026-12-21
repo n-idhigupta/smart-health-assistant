@@ -1,0 +1,175 @@
+{% extends 'base.html' %}
+{% block title %}AI Health Chatbot{% endblock %}
+{% block page_title %}🤖 AI Health Chatbot{% endblock %}
+{% block extra_css %}
+<style>
+.chat-container{display:flex;gap:20px;height:calc(100vh - 160px)}
+.chat-sidebar{width:220px;display:flex;flex-direction:column;gap:12px;flex-shrink:0}
+.chat-main{flex:1;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.chat-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.bot-avatar{width:44px;height:44px;background:linear-gradient(135deg,var(--primary),var(--purple));border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+.online-dot{width:10px;height:10px;background:var(--green);border-radius:50%;display:inline-block;margin-left:6px;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.messages{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:14px;scroll-behavior:smooth}
+.msg{max-width:75%;display:flex;flex-direction:column;gap:4px}
+.msg.user{align-self:flex-end;align-items:flex-end}
+.msg.bot{align-self:flex-start;align-items:flex-start}
+.bubble{padding:12px 16px;border-radius:16px;font-size:14px;line-height:1.6;word-break:break-word}
+.msg.user .bubble{background:var(--primary);color:#fff;border-bottom-right-radius:4px}
+.msg.bot .bubble{background:var(--bg3);color:var(--text);border-bottom-left-radius:4px;border:1px solid var(--border)}
+.msg-time{font-size:11px;color:var(--muted)}
+.chat-input-area{padding:16px;border-top:1px solid var(--border);display:flex;gap:10px;align-items:flex-end}
+.chat-input{flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px 16px;
+  color:var(--text);font-size:14px;font-family:inherit;resize:none;max-height:120px;outline:none;transition:border-color .2s}
+.chat-input:focus{border-color:var(--primary)}
+.send-btn{width:44px;height:44px;background:var(--primary);border:none;border-radius:10px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;transition:all .2s;flex-shrink:0}
+.send-btn:hover{background:var(--primary-dark);transform:scale(1.05)}
+.typing{display:none;align-items:center;gap:6px;padding:4px 0}
+.dot{width:7px;height:7px;background:var(--muted);border-radius:50%;animation:bounce .8s infinite}
+.dot:nth-child(2){animation-delay:.15s}.dot:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.quick-btn{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px 12px;
+  font-size:12px;color:var(--text);cursor:pointer;text-align:left;transition:all .2s;font-family:inherit;width:100%}
+.quick-btn:hover{border-color:var(--primary);color:var(--primary);background:rgba(79,142,247,.06)}
+.emergency-banner{background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.3);border-radius:10px;
+  padding:12px 16px;font-size:13px;color:#fca5a5;display:none;align-items:center;gap:8px;margin-bottom:12px}
+</style>
+{% endblock %}
+{% block content %}
+<div id="emergencyBanner" class="emergency-banner">
+  <i class="fas fa-triangle-exclamation"></i>
+  <span>⚠️ Emergency detected! <a href="{{ url_for('emergency.index') }}" style="color:#ef4444;font-weight:700">Click here to send SOS Alert →</a></span>
+</div>
+<div class="chat-container">
+  <!-- Sidebar -->
+  <div class="chat-sidebar">
+    <div class="card card-sm">
+      <div class="card-title" style="font-size:13px;margin-bottom:12px">💬 Quick Prompts</div>
+      {% for q in [
+        'I have a headache and fever',
+        'Check my diabetes risk',
+        'I need to book a doctor',
+        'Give me a diet plan',
+        'I feel very anxious',
+        'What is my blood test report?',
+        'Having chest pain',
+        'I need emergency help'
+      ] %}
+      <button class="quick-btn" onclick="sendQuick(this.textContent)" style="margin-bottom:6px">{{ q }}</button>
+      {% endfor %}
+    </div>
+    <div class="card card-sm">
+      <div style="font-size:12px;color:var(--muted);font-weight:600;margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px">Capabilities</div>
+      {% for c in ['🩺 Symptom Analysis','📅 Appointment Help','🥗 Diet Guidance','🧬 Disease Queries','🆘 Emergency Detect','💊 Medication Info'] %}
+      <div style="font-size:12px;color:var(--muted);padding:4px 0;border-bottom:1px solid var(--border)">{{ c }}</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Chat Main -->
+  <div class="chat-main">
+    <div class="chat-header">
+      <div class="bot-avatar">🤖</div>
+      <div>
+        <div style="font-weight:700;color:var(--white);font-size:15px">Health Assistant AI <span class="online-dot"></span></div>
+        <div style="font-size:12px;color:var(--muted)">NLP-powered · Always available</div>
+      </div>
+    </div>
+
+    <div class="messages" id="msgBox">
+      {% if messages %}
+        {% for m in messages %}
+        <div class="msg {{ m.role }}">
+          <div class="bubble">{{ m.message }}</div>
+          <div class="msg-time">{{ m.created_at.strftime('%I:%M %p') }}</div>
+        </div>
+        {% endfor %}
+      {% else %}
+      <div class="msg bot">
+        <div class="bubble">👋 Hello <strong>{{ current_user.full_name.split()[0] }}</strong>! I'm your Smart Health AI Assistant.<br><br>
+        I can help you with:<br>
+        🩺 <strong>Symptom checking</strong> — describe what you feel<br>
+        📅 <strong>Appointments</strong> — find the right doctor<br>
+        🥗 <strong>Diet advice</strong> — personalized nutrition<br>
+        🧬 <strong>Disease risk</strong> — diabetes, heart, liver<br>
+        🆘 <strong>Emergency</strong> — immediate help<br><br>
+        How are you feeling today?</div>
+        <div class="msg-time">Just now</div>
+      </div>
+      {% endif %}
+      <div class="msg bot typing" id="typingIndicator">
+        <div class="bubble" style="padding:10px 14px">
+          <div class="typing" style="display:flex"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chat-input-area">
+      <textarea class="chat-input" id="chatInput" placeholder="Type your health question..." rows="1"
+        onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMsg()}"></textarea>
+      <button class="send-btn" onclick="sendMsg()"><i class="fas fa-paper-plane"></i></button>
+    </div>
+  </div>
+</div>
+
+<script>
+const SESSION_ID = "{{ session_id }}";
+
+function scrollBottom(){
+  const b=document.getElementById('msgBox');
+  b.scrollTop=b.scrollHeight;
+}
+scrollBottom();
+
+function appendMsg(role,text){
+  const ti=document.getElementById('typingIndicator');
+  const now=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  const div=document.createElement('div');
+  div.className=`msg ${role}`;
+  // Bold **text**
+  const formatted=text.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>');
+  div.innerHTML=`<div class="bubble">${formatted}</div><div class="msg-time">${now}</div>`;
+  ti.parentNode.insertBefore(div,ti);
+  scrollBottom();
+}
+
+async function sendMsg(){
+  const inp=document.getElementById('chatInput');
+  const msg=inp.value.trim();
+  if(!msg) return;
+  inp.value=''; inp.rows=1;
+  appendMsg('user',msg);
+  document.getElementById('typingIndicator').style.display='flex';
+  scrollBottom();
+  try{
+    const r=await fetch("{{ url_for('chatbot.send') }}",{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({message:msg,session_id:SESSION_ID})
+    });
+    const d=await r.json();
+    document.getElementById('typingIndicator').style.display='none';
+    appendMsg('bot',d.reply);
+    if(d.emergency){
+      document.getElementById('emergencyBanner').style.display='flex';
+      setTimeout(()=>document.getElementById('emergencyBanner').style.display='none',10000);
+    }
+  }catch(e){
+    document.getElementById('typingIndicator').style.display='none';
+    appendMsg('bot','Sorry, I encountered an error. Please try again.');
+  }
+}
+
+function sendQuick(text){
+  document.getElementById('chatInput').value=text;
+  sendMsg();
+}
+
+// Auto-resize textarea
+document.getElementById('chatInput').addEventListener('input',function(){
+  this.rows=1;
+  this.rows=Math.min(4,Math.ceil(this.scrollHeight/24));
+});
+</script>
+{% endblock %}

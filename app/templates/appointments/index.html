@@ -1,0 +1,177 @@
+{% extends 'base.html' %}
+{% block title %}Appointments{% endblock %}
+{% block page_title %}📅 Appointments{% endblock %}
+{% block content %}
+{% if current_user.role == 'patient' %}
+<div class="grid-2" style="margin-bottom:24px">
+  <!-- Book Appointment -->
+  <div class="card">
+    <div class="card-title"><i class="fas fa-calendar-plus" style="color:var(--primary)"></i> Book Appointment</div>
+    <form method="POST" action="{{ url_for('appointments.book') }}">
+      <div class="form-group">
+        <label class="form-label">Select Doctor</label>
+        <select name="doctor_id" class="form-control" required onchange="loadDoc(this)">
+          <option value="">— Choose a doctor —</option>
+          {% for d in doctors %}
+          <option value="{{ d.id }}">Dr. {{ d.user.full_name }} · {{ d.specialization }} · ₹{{ d.fee|int }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div id="docInfo" style="display:none;background:var(--bg3);border-radius:8px;padding:14px;margin-bottom:16px">
+        <div id="docDetails" style="font-size:13px;color:var(--muted)"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Date</label>
+          <input type="date" name="date" class="form-control" required
+                 min="{{ now.strftime('%Y-%m-%d') if now else '' }}"
+                 id="apptDate">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Time Slot</label>
+          <select name="time" class="form-control" required>
+            {% for t in ['09:00','10:00','11:00','12:00','14:00','15:00','16:00','17:00'] %}
+            <option value="{{ t }}">{{ t }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Consultation Type</label>
+        <div style="display:flex;gap:10px">
+          <label style="flex:1;cursor:pointer">
+            <input type="radio" name="type" value="in_person" checked style="display:none" class="type-radio">
+            <div class="type-card" style="text-align:center;padding:12px;background:var(--bg3);border:2px solid var(--primary);border-radius:8px">
+              <i class="fas fa-hospital" style="font-size:20px;color:var(--primary)"></i>
+              <div style="font-size:12px;font-weight:600;color:var(--text);margin-top:4px">In-Person</div>
+            </div>
+          </label>
+          <label style="flex:1;cursor:pointer">
+            <input type="radio" name="type" value="online" style="display:none" class="type-radio">
+            <div class="type-card" style="text-align:center;padding:12px;background:var(--bg3);border:2px solid var(--border);border-radius:8px">
+              <i class="fas fa-video" style="font-size:20px;color:var(--cyan)"></i>
+              <div style="font-size:12px;font-weight:600;color:var(--text);margin-top:4px">Online</div>
+            </div>
+          </label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Describe Symptoms</label>
+        <textarea name="symptoms" class="form-control" rows="3" placeholder="Describe your symptoms or reason for visit..."></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary btn-full btn-lg">
+        <i class="fas fa-calendar-check"></i> Confirm Booking
+      </button>
+    </form>
+  </div>
+
+  <!-- Doctor List -->
+  <div class="card" style="overflow-y:auto;max-height:520px">
+    <div class="card-title"><i class="fas fa-user-md" style="color:var(--cyan)"></i> Available Doctors</div>
+    {% for d in doctors %}
+    <div style="display:flex;gap:14px;align-items:flex-start;padding:14px;background:var(--bg3);border-radius:10px;margin-bottom:10px;border:1px solid var(--border)">
+      <div style="width:46px;height:46px;background:linear-gradient(135deg,var(--primary),var(--purple));border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">👨‍⚕️</div>
+      <div style="flex:1">
+        <div style="font-size:14px;font-weight:700;color:var(--white)">Dr. {{ d.user.full_name }}</div>
+        <div style="font-size:12px;color:var(--primary);margin-top:2px">{{ d.specialization }}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px">
+          <i class="fas fa-hospital" style="width:14px"></i> {{ d.hospital or 'Private Clinic' }} &nbsp;
+          <i class="fas fa-clock" style="width:14px"></i> {{ d.experience_years }} yrs exp
+        </div>
+      </div>
+      <div style="text-align:right;flex-shrink:0">
+        <div style="font-size:14px;font-weight:700;color:var(--white)">₹{{ d.fee|int }}</div>
+        <div style="font-size:12px;color:var(--yellow)">⭐ {{ d.rating }}</div>
+        <span class="badge badge-green" style="margin-top:4px">Available</span>
+      </div>
+    </div>
+    {% else %}
+    <p style="color:var(--muted);text-align:center;padding:20px">No doctors registered yet.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- My Appointments -->
+<div class="card">
+  <div class="card-title"><i class="fas fa-list-check" style="color:var(--yellow)"></i>
+    {% if current_user.role=='doctor' %}Patient Appointments{% else %}My Appointments{% endif %}
+    <span class="badge badge-blue" style="margin-left:auto">{{ appointments|length }}</span>
+  </div>
+  {% if appointments %}
+  <div class="table-wrap">
+    <table>
+      {% if current_user.role=='doctor' %}
+      <tr><th>Patient</th><th>Date</th><th>Time</th><th>Type</th><th>Symptoms</th><th>Status</th><th>Action</th></tr>
+      {% for a in appointments %}
+      <tr>
+        <td style="font-weight:600">{{ a.patient.user.full_name }}</td>
+        <td>{{ a.date }}</td><td>{{ a.time }}</td>
+        <td><span class="badge badge-blue">{{ a.type.replace('_',' ').title() }}</span></td>
+        <td style="font-size:13px;color:var(--muted);max-width:160px">{{ (a.symptoms or '—')[:50] }}</td>
+        <td><span class="badge badge-{{ 'yellow' if a.status=='pending' else 'green' if a.status=='confirmed' else 'red' if a.status=='cancelled' else 'purple' }}">{{ a.status.title() }}</span></td>
+        <td style="display:flex;gap:6px">
+          {% if a.status=='pending' %}
+          <form method="POST" action="{{ url_for('appointments.update', aid=a.id) }}">
+            <input type="hidden" name="status" value="confirmed">
+            <button class="btn btn-success btn-sm" type="submit">✓</button>
+          </form>
+          <form method="POST" action="{{ url_for('appointments.update', aid=a.id) }}">
+            <input type="hidden" name="status" value="cancelled">
+            <button class="btn btn-danger btn-sm" type="submit">✗</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      {% else %}
+      <tr><th>Doctor</th><th>Specialty</th><th>Date</th><th>Time</th><th>Type</th><th>Status</th></tr>
+      {% for a in appointments %}
+      <tr>
+        <td style="font-weight:600">Dr. {{ a.doctor.user.full_name }}</td>
+        <td style="color:var(--primary)">{{ a.doctor.specialization }}</td>
+        <td>{{ a.date }}</td><td>{{ a.time }}</td>
+        <td><span class="badge badge-blue">{{ a.type.replace('_',' ').title() }}</span></td>
+        <td><span class="badge badge-{{ 'yellow' if a.status=='pending' else 'green' if a.status=='confirmed' else 'red' if a.status=='cancelled' else 'purple' }}">{{ a.status.title() }}</span></td>
+      </tr>
+      {% endfor %}
+      {% endif %}
+    </table>
+  </div>
+  {% else %}
+  <div style="text-align:center;padding:40px;color:var(--muted)">
+    <i class="fas fa-calendar-xmark" style="font-size:40px;display:block;margin-bottom:12px;opacity:.3"></i>
+    No appointments yet.
+  </div>
+  {% endif %}
+</div>
+
+<script>
+// Set min date to today
+document.getElementById('apptDate') && (document.getElementById('apptDate').min=new Date().toISOString().split('T')[0]);
+
+// Type card toggle
+document.querySelectorAll('.type-radio').forEach(r=>{
+  r.addEventListener('change',function(){
+    document.querySelectorAll('.type-card').forEach(c=>c.style.borderColor='var(--border)');
+    this.parentElement.querySelector('.type-card').style.borderColor='var(--primary)';
+  });
+});
+
+const docMap = {};
+{% for d in doctors %}
+docMap[{{ d.id }}]={name:"Dr. {{ d.user.full_name }}",spec:"{{ d.specialization }}",hospital:"{{ d.hospital or 'Private Clinic' }}",exp:{{ d.experience_years }},fee:{{ d.fee|int }},rating:{{ d.rating }}};
+{% endfor %}
+
+function loadDoc(sel){
+  const id=parseInt(sel.value);
+  const div=document.getElementById('docInfo');
+  const det=document.getElementById('docDetails');
+  if(docMap[id]){
+    const d=docMap[id];
+    det.innerHTML=`<strong style="color:var(--white)">${d.name}</strong> · ${d.spec}<br>🏥 ${d.hospital} · ${d.exp} yrs · ⭐ ${d.rating} · <strong style="color:var(--primary)">₹${d.fee}</strong>`;
+    div.style.display='block';
+  } else { div.style.display='none'; }
+}
+</script>
+{% endblock %}

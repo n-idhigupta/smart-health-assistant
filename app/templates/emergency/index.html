@@ -1,0 +1,140 @@
+{% extends 'base.html' %}
+{% block title %}Emergency SOS{% endblock %}
+{% block page_title %}🆘 Emergency Alert System{% endblock %}
+{% block extra_css %}
+<style>
+.sos-btn{width:180px;height:180px;border-radius:50%;background:linear-gradient(135deg,#dc2626,#ef4444);
+  border:none;cursor:pointer;font-size:56px;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 0 0 rgba(239,68,68,0.6);animation:sosPulse 2s infinite;transition:transform .1s;
+  margin:0 auto;color:#fff;font-family:inherit;flex-direction:column;gap:6px}
+.sos-btn:active{transform:scale(0.96)}
+.sos-btn span{font-size:18px;font-weight:800;letter-spacing:2px}
+@keyframes sosPulse{0%{box-shadow:0 0 0 0 rgba(239,68,68,0.6)}70%{box-shadow:0 0 0 32px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
+.contact-card{display:flex;align-items:center;gap:14px;padding:14px;background:var(--bg3);border:1px solid var(--border);border-radius:10px;margin-bottom:10px}
+</style>
+{% endblock %}
+{% block content %}
+<div class="grid-2">
+  <!-- SOS Panel -->
+  <div>
+    <div class="card" style="text-align:center;padding:40px 24px;border-color:rgba(239,68,68,.3)">
+      <div style="font-size:14px;color:var(--muted);margin-bottom:28px">Press the SOS button to send an emergency alert with your live location</div>
+      <button class="sos-btn" onclick="triggerSOS()" id="sosBtn">
+        <span>🆘</span><span>SOS</span>
+      </button>
+      <div style="font-size:12px;color:var(--muted);margin-top:24px">Hold for emergency · Sends location + alert to contacts</div>
+      <div id="locationStatus" style="margin-top:16px;font-size:13px;color:var(--muted)">
+        <i class="fas fa-location-dot"></i> Click SOS to get location
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:20px">
+      <div class="card-title"><i class="fas fa-phone" style="color:var(--red)"></i> Emergency Numbers</div>
+      {% for num, label, color in [
+        ('112','National Emergency','var(--red)'),
+        ('102','Ambulance','var(--yellow)'),
+        ('101','Fire Brigade','var(--yellow)'),
+        ('100','Police','var(--primary)'),
+        ('1800-180-1104','Mental Health Helpline','var(--purple)')
+      ] %}
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)">
+        <span style="font-size:14px;color:var(--text)">{{ label }}</span>
+        <a href="tel:{{ num }}" class="btn btn-sm" style="background:rgba(239,68,68,.1);color:{{ color }};border:1px solid {{ color }}">
+          <i class="fas fa-phone"></i> {{ num }}
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div>
+    <!-- Manual Alert Form -->
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-title"><i class="fas fa-paper-plane" style="color:var(--yellow)"></i> Send Manual Alert</div>
+      <form method="POST" action="{{ url_for('emergency.send_alert') }}" id="alertForm">
+        <input type="hidden" name="latitude"  id="lat" value="">
+        <input type="hidden" name="longitude" id="lng" value="">
+        <div class="form-group">
+          <label class="form-label">Message</label>
+          <textarea name="message" class="form-control" rows="3"
+            placeholder="e.g. I am having chest pain and need help immediately. Please send ambulance.">Emergency! I need immediate medical assistance.</textarea>
+        </div>
+        <div id="mapPreview" style="display:none;background:var(--bg3);border-radius:8px;padding:12px;margin-bottom:14px;font-size:13px;color:var(--muted)">
+          <i class="fas fa-location-dot" style="color:var(--red)"></i>
+          <span id="coordText"></span>
+        </div>
+        <div style="display:flex;gap:10px">
+          <button type="button" class="btn btn-outline" onclick="getLocation()" id="locBtn">
+            <i class="fas fa-location-dot"></i> Get My Location
+          </button>
+          <button type="submit" class="btn btn-danger" style="flex:1" id="sendBtn">
+            <i class="fas fa-paper-plane"></i> Send Alert
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Alert History -->
+    <div class="card">
+      <div class="card-title"><i class="fas fa-history" style="color:var(--muted)"></i> Recent Alerts</div>
+      {% if alerts %}
+      {% for a in alerts %}
+      <div style="padding:12px;background:var(--bg3);border-radius:8px;margin-bottom:8px;border-left:3px solid {{ 'var(--red)' if a.status=='active' else 'var(--green)' }}">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <span class="badge badge-{{ 'red' if a.status=='active' else 'green' }}">{{ a.status.title() }}</span>
+          <span style="font-size:12px;color:var(--muted)">{{ a.created_at.strftime('%d %b %Y %I:%M %p') }}</span>
+        </div>
+        <div style="font-size:13px;color:var(--text)">{{ a.message }}</div>
+        {% if a.latitude %}
+        <div style="font-size:12px;color:var(--muted);margin-top:4px">
+          <i class="fas fa-location-dot"></i> {{ '%.4f'|format(a.latitude) }}, {{ '%.4f'|format(a.longitude) }}
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+      {% else %}
+      <div style="text-align:center;padding:30px;color:var(--muted)">
+        <i class="fas fa-shield-check" style="font-size:36px;display:block;margin-bottom:10px;opacity:.3;color:var(--green)"></i>
+        No emergency alerts. Stay safe! 💙
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<script>
+let gotLoc=false, userLat=null, userLng=null;
+
+function getLocation(){
+  document.getElementById('locBtn').innerHTML='<i class="fas fa-spinner fa-spin"></i> Getting...';
+  navigator.geolocation.getCurrentPosition(pos=>{
+    userLat=pos.coords.latitude; userLng=pos.coords.longitude;
+    document.getElementById('lat').value=userLat;
+    document.getElementById('lng').value=userLng;
+    document.getElementById('coordText').textContent=` Lat: ${userLat.toFixed(5)}, Lng: ${userLng.toFixed(5)}`;
+    document.getElementById('mapPreview').style.display='block';
+    document.getElementById('locationStatus').innerHTML='<i class="fas fa-check-circle" style="color:var(--green)"></i> Location captured';
+    document.getElementById('locBtn').innerHTML='<i class="fas fa-check"></i> Location Got';
+    gotLoc=true;
+  }, err=>{
+    document.getElementById('locBtn').innerHTML='<i class="fas fa-location-dot"></i> Get My Location';
+    document.getElementById('locationStatus').textContent='Could not get location. Allow browser access.';
+  });
+}
+
+function triggerSOS(){
+  const btn=document.getElementById('sosBtn');
+  btn.style.animation='none';
+  btn.innerHTML='<span style="font-size:32px">⏳</span><span>SENDING...</span>';
+  btn.disabled=true;
+  document.getElementById('locationStatus').innerHTML='<i class="fas fa-spinner fa-spin" style="color:var(--yellow)"></i> Getting location & sending alert...';
+  navigator.geolocation.getCurrentPosition(pos=>{
+    document.getElementById('lat').value=pos.coords.latitude;
+    document.getElementById('lng').value=pos.coords.longitude;
+    document.getElementById('alertForm').submit();
+  }, ()=>{
+    document.getElementById('alertForm').submit();
+  });
+}
+</script>
+{% endblock %}

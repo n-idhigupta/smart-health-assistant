@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+{% block title %}Medical Reports{% endblock %}
+{% block page_title %}📋 Medical Reports{% endblock %}
+{% block content %}
+<div class="grid-2" style="margin-bottom:24px">
+  <!-- Upload Card -->
+  <div class="card">
+    <div class="card-title"><i class="fas fa-cloud-upload-alt" style="color:var(--primary)"></i> Upload New Report</div>
+    <form method="POST" action="{{ url_for('reports.upload') }}" enctype="multipart/form-data" id="uploadForm">
+      <div class="form-group">
+        <label class="form-label">Report Type</label>
+        <select name="report_type" class="form-control">
+          <option value="blood_test">Blood Test</option>
+          <option value="urine_test">Urine Test</option>
+          <option value="xray">X-Ray</option>
+          <option value="mri">MRI Scan</option>
+          <option value="ecg">ECG Report</option>
+          <option value="ultrasound">Ultrasound</option>
+          <option value="general">General</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Upload File (PDF / Image)</label>
+        <div id="dropZone" style="border:2px dashed var(--border);border-radius:10px;padding:32px;text-align:center;cursor:pointer;transition:all .2s"
+             onclick="document.getElementById('fileInput').click()"
+             ondragover="event.preventDefault();this.style.borderColor='var(--primary)'"
+             ondragleave="this.style.borderColor='var(--border)'"
+             ondrop="handleDrop(event)">
+          <i class="fas fa-file-medical" style="font-size:36px;color:var(--primary);opacity:.7;display:block;margin-bottom:10px"></i>
+          <div style="font-size:14px;color:var(--muted)" id="dropLabel">Drag & drop or click to select</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px">PDF, PNG, JPG · Max 16 MB</div>
+        </div>
+        <input type="file" id="fileInput" name="report_file" accept=".pdf,.png,.jpg,.jpeg" style="display:none" onchange="showFile(this)">
+      </div>
+      <div id="uploadProgress" style="display:none;margin-bottom:14px">
+        <div style="font-size:13px;color:var(--muted);margin-bottom:6px">Uploading & analyzing...</div>
+        <div style="height:6px;background:var(--bg3);border-radius:3px;overflow:hidden">
+          <div id="progressBar" style="height:100%;background:var(--primary);width:0%;border-radius:3px;transition:width .3s"></div>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-full" id="uploadBtn">
+        <i class="fas fa-brain"></i> Upload & Analyze with AI
+      </button>
+    </form>
+  </div>
+
+  <!-- Info Card -->
+  <div class="card" style="display:flex;flex-direction:column;gap:14px">
+    <div class="card-title"><i class="fas fa-microchip" style="color:var(--purple)"></i> AI Analysis Features</div>
+    {% for f in [
+      ('🔍','Text Extraction','OCR-powered extraction from images and scanned PDFs'),
+      ('⚠️','Abnormality Detection','Flags elevated/low values and concerning keywords'),
+      ('📊','Marker Identification','Detects blood markers like HbA1c, Bilirubin, Cholesterol'),
+      ('💡','Health Insights','Generates actionable insights from report content'),
+      ('📝','Auto Summary','Summarizes report content in plain language')
+    ] %}
+    <div style="display:flex;gap:14px;align-items:flex-start;padding:12px;background:var(--bg3);border-radius:8px">
+      <div style="font-size:22px;flex-shrink:0">{{ f[0] }}</div>
+      <div>
+        <div style="font-size:13px;font-weight:700;color:var(--white)">{{ f[1] }}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px">{{ f[2] }}</div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Reports List -->
+<div class="card">
+  <div class="card-title"><i class="fas fa-folder-open" style="color:var(--yellow)"></i> My Reports ({{ reports|length }})</div>
+  {% if reports %}
+  <div class="table-wrap">
+    <table>
+      <tr><th>File</th><th>Type</th><th>Summary</th><th>Status</th><th>Uploaded</th><th>Action</th></tr>
+      {% for r in reports %}
+      <tr>
+        <td>
+          <div style="display:flex;align-items:center;gap:8px">
+            <i class="fas fa-{{ 'file-pdf' if r.file_type=='pdf' else 'image' }}" style="color:{{ '#ef4444' if r.file_type=='pdf' else '#4f8ef7' }};font-size:18px"></i>
+            <span style="font-size:13px">{{ r.file_name[:25] }}{% if r.file_name|length > 25 %}...{% endif %}</span>
+          </div>
+        </td>
+        <td><span class="badge badge-blue">{{ r.report_type.replace('_',' ').title() }}</span></td>
+        <td style="font-size:13px;color:var(--muted);max-width:200px">{{ (r.summary or 'Pending')[:60] }}...</td>
+        <td><span class="badge badge-{{ 'green' if r.processed else 'yellow' }}">{{ '✅ Analyzed' if r.processed else '⏳ Processing' }}</span></td>
+        <td style="font-size:12px;color:var(--muted)">{{ r.uploaded_at.strftime('%d %b %Y') }}</td>
+        <td><a href="{{ url_for('reports.view', rid=r.id) }}" class="btn btn-outline btn-sm"><i class="fas fa-eye"></i> View</a></td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% else %}
+  <div style="text-align:center;padding:50px;color:var(--muted)">
+    <i class="fas fa-file-medical" style="font-size:48px;display:block;margin-bottom:14px;opacity:.3"></i>
+    <div style="font-size:16px;font-weight:600;margin-bottom:6px">No Reports Yet</div>
+    <div style="font-size:13px">Upload your first medical report to get AI-powered analysis.</div>
+  </div>
+  {% endif %}
+</div>
+
+<script>
+function showFile(inp){
+  if(inp.files[0]){
+    document.getElementById('dropLabel').textContent='✅ '+inp.files[0].name;
+    document.getElementById('dropZone').style.borderColor='var(--primary)';
+  }
+}
+function handleDrop(e){
+  e.preventDefault();
+  document.getElementById('dropZone').style.borderColor='var(--border)';
+  const f=e.dataTransfer.files[0];
+  if(f){document.getElementById('fileInput').files=e.dataTransfer.files;showFile({files:[f]})}
+}
+document.getElementById('uploadForm').addEventListener('submit',function(){
+  document.getElementById('uploadProgress').style.display='block';
+  document.getElementById('uploadBtn').disabled=true;
+  document.getElementById('uploadBtn').innerHTML='<i class="fas fa-spinner fa-spin"></i> Analyzing...';
+  let w=0;const bar=document.getElementById('progressBar');
+  const t=setInterval(()=>{w=Math.min(w+Math.random()*15,90);bar.style.width=w+'%';if(w>=90)clearInterval(t)},300);
+});
+</script>
+{% endblock %}

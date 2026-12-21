@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+{% block title %}Liver Disease Prediction{% endblock %}
+{% block page_title %}🫀 Liver Disease Risk Prediction{% endblock %}
+{% block content %}
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title"><i class="fas fa-lungs" style="color:var(--yellow)"></i> Liver Function Data</div>
+    <form method="POST">
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Age</label>
+          <input type="number" name="age" class="form-control" placeholder="45" min="1" max="120" required></div>
+        <div class="form-group"><label class="form-label">Gender</label>
+          <select name="gender" class="form-control"><option value="1">Male</option><option value="0">Female</option></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Total Bilirubin (mg/dL)</label>
+          <input type="number" step="0.1" name="total_bilirubin" class="form-control" placeholder="0.7" min="0"></div>
+        <div class="form-group"><label class="form-label">Direct Bilirubin (mg/dL)</label>
+          <input type="number" step="0.1" name="direct_bilirubin" class="form-control" placeholder="0.2" min="0"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Alkaline Phosphotase (IU/L)</label>
+          <input type="number" name="alkaline_phosphotase" class="form-control" placeholder="200" min="0"></div>
+        <div class="form-group"><label class="form-label">Alamine Aminotransferase (IU/L)</label>
+          <input type="number" name="alamine_aminotransferase" class="form-control" placeholder="40" min="0"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Aspartate Aminotransferase (IU/L)</label>
+          <input type="number" name="aspartate_aminotransferase" class="form-control" placeholder="50" min="0"></div>
+        <div class="form-group"><label class="form-label">Total Proteins (g/dL)</label>
+          <input type="number" step="0.1" name="total_proteins" class="form-control" placeholder="6.8" min="0"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Albumin (g/dL)</label>
+          <input type="number" step="0.1" name="albumin" class="form-control" placeholder="3.6" min="0"></div>
+        <div class="form-group"><label class="form-label">Albumin/Globulin Ratio</label>
+          <input type="number" step="0.01" name="agr" class="form-control" placeholder="1.0" min="0"></div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:8px">
+        <button type="submit" class="btn btn-primary btn-lg" style="flex:1"><i class="fas fa-brain"></i> Predict Now</button>
+        <button type="button" class="btn btn-outline" onclick="fillDemo()"><i class="fas fa-flask"></i> Demo</button>
+      </div>
+    </form>
+  </div>
+  <div>
+    {% if result %}
+    <div class="card" style="margin-bottom:20px;border-color:{{ 'rgba(239,68,68,.4)' if result.at_risk else 'rgba(34,197,94,.4)' }}">
+      <div style="text-align:center;padding:20px 0">
+        <div style="font-size:56px;margin-bottom:8px">{{ '⚠️' if result.at_risk else '✅' }}</div>
+        <div style="font-size:22px;font-weight:800;color:{{ '#ef4444' if result.at_risk else '#22c55e' }}">
+          {{ 'HIGH RISK — Liver Disease Detected' if result.at_risk else 'LOW RISK — Liver Health OK' }}
+        </div>
+        <div style="color:var(--muted);font-size:14px;margin-top:6px">Confidence: {{ result.conf }}%</div>
+      </div>
+      <div style="margin:16px 0">
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px">
+          <span>Liver Risk</span><span>{{ result.risk }}%</span>
+        </div>
+        <div class="risk-bar">
+          <div class="risk-fill {{ 'high' if result.risk>60 else 'medium' if result.risk>30 else 'low' }}" style="width:{{ result.risk }}%"></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><i class="fas fa-lightbulb" style="color:var(--yellow)"></i> Liver Health Advice</div>
+      {% for tip in result.tips %}<div class="tip-card">🫀 {{ tip }}</div>{% endfor %}
+      <a href="{{ url_for('appointments.index') }}" class="btn btn-primary btn-sm" style="margin-top:14px;width:100%;justify-content:center">
+        <i class="fas fa-calendar-plus"></i> Book Hepatologist
+      </a>
+    </div>
+    {% else %}
+    <div class="card" style="text-align:center;padding:50px 24px">
+      <div style="font-size:72px;margin-bottom:16px">🫀</div>
+      <div style="font-size:18px;font-weight:700;color:var(--white);margin-bottom:8px">Liver Disease Predictor</div>
+      <div style="color:var(--muted);font-size:14px;line-height:1.6">Enter liver function test values to get AI-powered liver disease risk analysis (98% accuracy).</div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+<script>
+function fillDemo(){
+  document.querySelector('[name="age"]').value=52;
+  document.querySelector('[name="total_bilirubin"]').value=3.2;
+  document.querySelector('[name="direct_bilirubin"]').value=1.5;
+  document.querySelector('[name="alkaline_phosphotase"]').value=400;
+  document.querySelector('[name="alamine_aminotransferase"]').value=120;
+  document.querySelector('[name="aspartate_aminotransferase"]').value=140;
+  document.querySelector('[name="total_proteins"]').value=5.2;
+  document.querySelector('[name="albumin"]').value=2.8;
+  document.querySelector('[name="agr"]').value=0.6;
+}
+</script>
+{% endblock %}

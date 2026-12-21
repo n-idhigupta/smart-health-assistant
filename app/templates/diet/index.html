@@ -1,0 +1,152 @@
+{% extends 'base.html' %}
+{% block title %}Diet Planner{% endblock %}
+{% block page_title %}🥗 AI Diet Planner{% endblock %}
+{% block content %}
+<div class="grid-2">
+  <!-- Form -->
+  <div class="card">
+    <div class="card-title"><i class="fas fa-sliders" style="color:var(--green)"></i> Your Health Profile</div>
+    <form method="POST">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Age (years)</label>
+          <input type="number" name="age" class="form-control" placeholder="25" min="1" max="120" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Gender</label>
+          <select name="gender" class="form-control">
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Weight (kg)</label>
+          <input type="number" step="0.1" name="weight" class="form-control" placeholder="70" min="20" max="300" required oninput="calcBMI()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Height (cm)</label>
+          <input type="number" name="height" class="form-control" placeholder="170" min="100" max="250" required oninput="calcBMI()">
+        </div>
+      </div>
+      <div style="background:var(--bg3);border-radius:8px;padding:12px;margin-bottom:16px;text-align:center">
+        <span style="font-size:12px;color:var(--muted)">Your BMI: </span>
+        <span id="bmiDisplay" style="font-size:20px;font-weight:800;color:var(--primary)">—</span>
+        <span id="bmiStatus" style="font-size:12px;color:var(--muted);margin-left:8px"></span>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Existing Condition (if any)</label>
+        <select name="disease" class="form-control">
+          <option value="general">None / General Health</option>
+          <option value="diabetes">Diabetes</option>
+          <option value="heart">Heart Disease</option>
+          <option value="liver">Liver Disease</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Goal</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+          {% for val, label, icon in [('lose','Lose Weight','🏃'), ('maintain','Maintain','⚖️'), ('gain','Gain Weight','💪')] %}
+          <label style="cursor:pointer">
+            <input type="radio" name="goal" value="{{ val }}" {% if val=='maintain' %}checked{% endif %} style="display:none" class="goal-radio">
+            <div class="goal-card" style="text-align:center;padding:12px;background:var(--bg3);border:2px solid var(--border);border-radius:8px;transition:all .2s">
+              <div style="font-size:22px">{{ icon }}</div>
+              <div style="font-size:12px;font-weight:600;margin-top:4px;color:var(--muted)">{{ label }}</div>
+            </div>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+      <button type="submit" class="btn btn-success btn-lg btn-full">
+        <i class="fas fa-apple-alt"></i> Generate My Diet Plan
+      </button>
+    </form>
+  </div>
+
+  <!-- Result -->
+  <div>
+    {% if plan %}
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-title"><i class="fas fa-chart-pie" style="color:var(--green)"></i> Your Nutrition Summary</div>
+      <div class="grid-2">
+        <div style="text-align:center;background:var(--bg3);border-radius:8px;padding:16px">
+          <div style="font-size:32px;font-weight:800;color:var(--primary)">{{ plan.cals }}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px">Total Calories/Day</div>
+        </div>
+        <div style="text-align:center;background:var(--bg3);border-radius:8px;padding:16px">
+          <div style="font-size:32px;font-weight:800;color:var(--cyan)">{{ plan.water }} ml</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px">Water Intake/Day</div>
+        </div>
+        <div style="text-align:center;background:var(--bg3);border-radius:8px;padding:16px">
+          <div style="font-size:28px;font-weight:800;color:var(--yellow)">{{ plan.bmi }}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px">Your BMI</div>
+        </div>
+        <div style="text-align:center;background:var(--bg3);border-radius:8px;padding:16px">
+          <div style="font-size:18px;font-weight:700;color:var(--green);text-transform:capitalize">{{ plan.goal }} Weight</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px">Your Goal</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><i class="fas fa-utensils" style="color:var(--yellow)"></i> Personalized Meal Plan</div>
+      {% for meal, emoji, color in [('breakfast','🌅','var(--yellow)'),('lunch','☀️','var(--primary)'),('dinner','🌙','var(--purple)'),('snacks','🍎','var(--green)')] %}
+      <div style="background:var(--bg3);border-radius:10px;padding:14px;margin-bottom:10px;border-left:3px solid {{ color }}">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <div style="font-size:14px;font-weight:700;color:var(--white)">{{ emoji }} {{ meal.title() }}</div>
+          <span class="badge" style="background:rgba(79,142,247,.1);color:var(--primary)">{{ plan.cal_split[meal] }} kcal</span>
+        </div>
+        <div style="font-size:13px;color:var(--muted)">{{ plan.meals[meal] }}</div>
+      </div>
+      {% endfor %}
+      <div style="margin-top:14px;padding:12px;background:rgba(6,182,212,.06);border:1px solid rgba(6,182,212,.2);border-radius:8px;font-size:13px;color:#67e8f9">
+        💧 <strong>Water Reminder:</strong> Drink {{ (plan.water // 8)|int }} ml every 2 hours. Target: {{ plan.water }} ml/day.
+      </div>
+    </div>
+    {% else %}
+    <div class="card" style="text-align:center;padding:50px 24px">
+      <div style="font-size:72px;margin-bottom:16px">🥗</div>
+      <div style="font-size:18px;font-weight:700;color:var(--white);margin-bottom:8px">AI Diet Planner</div>
+      <div style="color:var(--muted);font-size:14px;line-height:1.6">Fill your profile and click <strong style="color:var(--green)">Generate</strong> to get a personalized meal plan based on your BMI, health condition, and goals.</div>
+    </div>
+    {% if history %}
+    <div class="card" style="margin-top:20px">
+      <div class="card-title"><i class="fas fa-history" style="color:var(--muted)"></i> Recent Plans</div>
+      {% for d in history %}
+      <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px">
+        <span style="color:var(--text);text-transform:capitalize">{{ d.disease }} · {{ d.goal }} weight</span>
+        <span style="color:var(--primary);font-weight:700">{{ d.total_calories|int }} kcal</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% endif %}
+  </div>
+</div>
+
+<script>
+function calcBMI(){
+  const w=parseFloat(document.querySelector('[name="weight"]').value);
+  const h=parseFloat(document.querySelector('[name="height"]').value);
+  if(w&&h){
+    const bmi=(w/((h/100)**2)).toFixed(1);
+    document.getElementById('bmiDisplay').textContent=bmi;
+    let st='',col='var(--green)';
+    if(bmi<18.5){st='Underweight';col='var(--cyan)'}
+    else if(bmi<25){st='Normal';col='var(--green)'}
+    else if(bmi<30){st='Overweight';col='var(--yellow)'}
+    else{st='Obese';col='var(--red)'}
+    document.getElementById('bmiStatus').textContent='('+st+')';
+    document.getElementById('bmiDisplay').style.color=col;
+  }
+}
+// Goal card highlight
+document.querySelectorAll('.goal-radio').forEach(r=>{
+  r.addEventListener('change',function(){
+    document.querySelectorAll('.goal-card').forEach(c=>{c.style.borderColor='var(--border)';c.style.color='var(--muted)'});
+    this.parentElement.querySelector('.goal-card').style.borderColor='var(--green)';
+  });
+  if(r.checked) r.parentElement.querySelector('.goal-card').style.borderColor='var(--green)';
+});
+</script>
+{% endblock %}

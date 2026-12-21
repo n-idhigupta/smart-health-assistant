@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+{% block title %}Admin Panel{% endblock %}
+{% block page_title %}🛡️ Admin Panel{% endblock %}
+{% block content %}
+<!-- Stats -->
+<div class="grid-4" style="margin-bottom:24px">
+  <div class="stat-card"><div class="stat-icon blue"><i class="fas fa-users"></i></div>
+    <div><div class="stat-val">{{ users }}</div><div class="stat-label">Total Users</div></div></div>
+  <div class="stat-card"><div class="stat-icon green"><i class="fas fa-user-md"></i></div>
+    <div><div class="stat-val">{{ doctors }}</div><div class="stat-label">Doctors</div></div></div>
+  <div class="stat-card"><div class="stat-icon purple"><i class="fas fa-bed"></i></div>
+    <div><div class="stat-val">{{ patients }}</div><div class="stat-label">Patients</div></div></div>
+  <div class="stat-card"><div class="stat-icon yellow"><i class="fas fa-calendar-check"></i></div>
+    <div><div class="stat-val">{{ appointments }}</div><div class="stat-label">Appointments</div></div></div>
+  <div class="stat-card"><div class="stat-icon cyan"><i class="fas fa-brain"></i></div>
+    <div><div class="stat-val">{{ predictions }}</div><div class="stat-label">Predictions</div></div></div>
+  <div class="stat-card"><div class="stat-icon blue"><i class="fas fa-file-medical"></i></div>
+    <div><div class="stat-val">{{ reports }}</div><div class="stat-label">Reports</div></div></div>
+  <div class="stat-card"><div class="stat-icon red"><i class="fas fa-triangle-exclamation"></i></div>
+    <div><div class="stat-val">{{ alerts }}</div><div class="stat-label">SOS Alerts</div></div></div>
+  <div class="stat-card"><div class="stat-icon green"><i class="fas fa-server"></i></div>
+    <div><div class="stat-val" style="font-size:18px">Online</div><div class="stat-label">System Status</div></div></div>
+</div>
+
+<!-- Users Table -->
+<div class="card" style="margin-bottom:24px">
+  <div class="card-title"><i class="fas fa-users-gear" style="color:var(--primary)"></i> All Users
+    <span class="badge badge-blue" style="margin-left:auto">{{ all_users|length }}</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Verified</th><th>Joined</th><th>Action</th></tr>
+      {% for u in all_users %}
+      <tr>
+        <td style="color:var(--muted)">#{{ u.id }}</td>
+        <td style="font-weight:600">{{ u.full_name }}</td>
+        <td style="color:var(--muted)">{{ u.email }}</td>
+        <td><span class="badge badge-{{ 'red' if u.role=='admin' else 'blue' if u.role=='doctor' else 'purple' }}">{{ u.role.title() }}</span></td>
+        <td>
+          <span class="badge badge-{{ 'green' if u.is_verified else 'yellow' }}" id="verBadge{{ u.id }}">
+            {{ '✅ Verified' if u.is_verified else '⏳ Pending' }}
+          </span>
+        </td>
+        <td style="font-size:12px;color:var(--muted)">{{ u.created_at.strftime('%d %b %Y') }}</td>
+        <td>
+          {% if u.role != 'admin' %}
+          <button class="btn btn-outline btn-sm" onclick="toggleUser({{ u.id }})">
+            <i class="fas fa-toggle-on"></i> Toggle
+          </button>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+</div>
+
+<!-- Doctors Table -->
+<div class="card" style="margin-bottom:24px">
+  <div class="card-title"><i class="fas fa-user-md" style="color:var(--cyan)"></i> Registered Doctors</div>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Doctor</th><th>Specialization</th><th>Hospital</th><th>Fee</th><th>Rating</th><th>Status</th></tr>
+      {% for d in all_doctors %}
+      <tr>
+        <td style="font-weight:600">Dr. {{ d.user.full_name }}</td>
+        <td style="color:var(--primary)">{{ d.specialization }}</td>
+        <td style="color:var(--muted)">{{ d.hospital or '—' }}</td>
+        <td style="font-weight:700;color:var(--white)">₹{{ d.fee|int }}</td>
+        <td style="color:var(--yellow)">⭐ {{ d.rating }}</td>
+        <td><span class="badge badge-{{ 'green' if d.is_available else 'red' }}">{{ 'Available' if d.is_available else 'Unavailable' }}</span></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px">No doctors registered.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</div>
+
+<!-- Emergency Alerts -->
+<div class="card">
+  <div class="card-title"><i class="fas fa-triangle-exclamation" style="color:var(--red)"></i> Recent Emergency Alerts</div>
+  {% if all_alerts %}
+  <div class="table-wrap">
+    <table>
+      <tr><th>User</th><th>Message</th><th>Location</th><th>Status</th><th>Time</th></tr>
+      {% for a in all_alerts %}
+      <tr>
+        <td style="font-weight:600">{{ a.user.full_name }}</td>
+        <td style="font-size:13px;max-width:200px">{{ (a.message or '')[:60] }}</td>
+        <td style="font-size:12px;color:var(--muted)">
+          {% if a.latitude %}{{ '%.3f'|format(a.latitude) }}, {{ '%.3f'|format(a.longitude) }}{% else %}—{% endif %}
+        </td>
+        <td><span class="badge badge-{{ 'red' if a.status=='active' else 'green' }}">{{ a.status.title() }}</span></td>
+        <td style="font-size:12px;color:var(--muted)">{{ a.created_at.strftime('%d %b, %I:%M %p') }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% else %}
+  <p style="text-align:center;color:var(--muted);padding:24px">No emergency alerts.</p>
+  {% endif %}
+</div>
+
+<script>
+async function toggleUser(uid){
+  const r=await fetch(`/admin/toggle_user/${uid}`,{method:'POST'});
+  const d=await r.json();
+  const b=document.getElementById('verBadge'+uid);
+  b.textContent=d.is_verified?'✅ Verified':'⏳ Pending';
+  b.className='badge badge-'+(d.is_verified?'green':'yellow');
+}
+</script>
+{% endblock %}

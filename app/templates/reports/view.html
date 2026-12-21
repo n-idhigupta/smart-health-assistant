@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% block title %}Report Analysis{% endblock %}
+{% block page_title %}📊 Report Analysis{% endblock %}
+{% block content %}
+<div style="display:flex;gap:10px;margin-bottom:20px">
+  <a href="{{ url_for('reports.index') }}" class="btn btn-outline btn-sm"><i class="fas fa-arrow-left"></i> Back</a>
+</div>
+<div class="grid-2">
+  <div>
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-title"><i class="fas fa-info-circle" style="color:var(--primary)"></i> Report Details</div>
+      <div style="display:grid;gap:10px">
+        {% for label, val in [
+          ('File Name', report.file_name),
+          ('Report Type', report.report_type.replace('_',' ').title()),
+          ('File Type', report.file_type.upper()),
+          ('Upload Date', report.uploaded_at.strftime('%d %B %Y, %I:%M %p')),
+          ('Status', '✅ Analyzed' if report.processed else '⏳ Processing')
+        ] %}
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+          <span style="font-size:13px;color:var(--muted)">{{ label }}</span>
+          <span style="font-size:13px;font-weight:600;color:var(--white)">{{ val }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><i class="fas fa-align-left" style="color:var(--cyan)"></i> AI Summary</div>
+      <div style="background:var(--bg3);border-radius:8px;padding:16px;font-size:14px;line-height:1.7;color:var(--text)">
+        {{ report.summary or 'Summary not available.' }}
+      </div>
+    </div>
+  </div>
+  <div>
+    {% if abnorm %}
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-title"><i class="fas fa-triangle-exclamation" style="color:var(--yellow)"></i> Detected Flags</div>
+      {% for a in abnorm %}
+      <div style="display:flex;gap:10px;align-items:flex-start;padding:10px;background:rgba(245,158,11,.06);border:1px solid rgba(245,158,11,.2);border-radius:8px;margin-bottom:8px">
+        <i class="fas fa-flag" style="color:var(--yellow);margin-top:2px;flex-shrink:0"></i>
+        <span style="font-size:13px">{{ a }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if insights %}
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-title"><i class="fas fa-microscope" style="color:var(--green)"></i> Detected Markers</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        {% for i in insights %}
+        <span class="badge badge-blue" style="font-size:13px;padding:6px 12px">{{ i.title() }}</span>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+    <div class="card">
+      <div class="card-title"><i class="fas fa-lightbulb" style="color:var(--yellow)"></i> Recommendations</div>
+      {% for tip in [
+        'Share this report with your doctor for professional interpretation.',
+        'Keep a copy of all reports in one place for easy access.',
+        'Schedule a follow-up if any values appear abnormal.',
+        'Use our Disease Predictor for targeted risk assessment.'
+      ] %}
+      <div class="tip-card">💡 {{ tip }}</div>
+      {% endfor %}
+      <a href="{{ url_for('appointments.index') }}" class="btn btn-primary btn-sm" style="margin-top:14px;width:100%;justify-content:center">
+        <i class="fas fa-calendar-plus"></i> Consult a Doctor
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}

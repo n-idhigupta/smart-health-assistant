@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block title %}Disease Predictions{% endblock %}
+{% block page_title %}🧬 Disease Predictions{% endblock %}
+{% block content %}
+<div class="grid-3" style="margin-bottom:28px">
+  <a href="{{ url_for('prediction.diabetes') }}" style="text-decoration:none">
+    <div class="card" style="text-align:center;transition:transform .2s;cursor:pointer" onmouseover="this.style.transform='translateY(-4px)'" onmouseout="this.style.transform='none'">
+      <div style="font-size:48px;margin-bottom:12px">🩸</div>
+      <div style="font-size:16px;font-weight:700;color:var(--white);margin-bottom:6px">Diabetes Prediction</div>
+      <div style="font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:14px">Random Forest · 91% accuracy<br>8 input parameters</div>
+      <div class="badge badge-blue">Start Test →</div>
+    </div>
+  </a>
+  <a href="{{ url_for('prediction.heart') }}" style="text-decoration:none">
+    <div class="card" style="text-align:center;transition:transform .2s;cursor:pointer" onmouseover="this.style.transform='translateY(-4px)'" onmouseout="this.style.transform='none'">
+      <div style="font-size:48px;margin-bottom:12px">❤️</div>
+      <div style="font-size:16px;font-weight:700;color:var(--white);margin-bottom:6px">Heart Disease</div>
+      <div style="font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:14px">Gradient Boosting · 91% accuracy<br>13 cardiac parameters</div>
+      <div class="badge badge-red">Start Test →</div>
+    </div>
+  </a>
+  <a href="{{ url_for('prediction.liver') }}" style="text-decoration:none">
+    <div class="card" style="text-align:center;transition:transform .2s;cursor:pointer" onmouseover="this.style.transform='translateY(-4px)'" onmouseout="this.style.transform='none'">
+      <div style="font-size:48px;margin-bottom:12px">🫀</div>
+      <div style="font-size:16px;font-weight:700;color:var(--white);margin-bottom:6px">Liver Disease</div>
+      <div style="font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:14px">Random Forest · 98% accuracy<br>10 liver function tests</div>
+      <div class="badge badge-yellow">Start Test →</div>
+    </div>
+  </a>
+</div>
+{% if history %}
+<div class="card">
+  <div class="card-title"><i class="fas fa-history" style="color:var(--muted)"></i> Prediction History</div>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Disease</th><th>Risk Level</th><th>Risk %</th><th>Result</th><th>Date</th></tr>
+      {% for p in history %}
+      <tr>
+        <td style="font-weight:600;text-transform:capitalize">{{ p.disease.replace('_',' ') }}</td>
+        <td>
+          <div class="risk-bar" style="width:120px;margin:0">
+            <div class="risk-fill {{ 'high' if p.risk_pct>60 else 'medium' if p.risk_pct>30 else 'low' }}" style="width:{{ p.risk_pct }}%"></div>
+          </div>
+        </td>
+        <td style="font-weight:700;color:{{ '#ef4444' if p.risk_pct>60 else '#f59e0b' if p.risk_pct>30 else '#22c55e' }}">{{ p.risk_pct }}%</td>
+        <td><span class="badge badge-{{ 'red' if p.at_risk else 'green' }}">{{ 'At Risk' if p.at_risk else 'Low Risk' }}</span></td>
+        <td style="color:var(--muted)">{{ p.created_at.strftime('%d %b %Y, %I:%M %p') }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
